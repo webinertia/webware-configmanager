@@ -111,15 +111,34 @@ as an exception naming its participants.
 
 ## Attribution
 
-This package exists because of the Laminas team's work, and both packages it derives from are
-credited below. Their code is BSD-3-Clause licensed and remains so here.
+This package exists because of the Laminas team's work. What it derives from the two Laminas
+packages below is credited first, and what it replaces is stated plainly too, because the boundary
+is not where the names might suggest.
 
 ### Forked: `laminas/laminas-config`
 
-The configuration object and everything that reads or writes it were forked from
-`laminas/laminas-config` 3.12.x, which the Laminas TSC has archived. That covers `Config`, `Factory`,
-`Reader\*` and `Writer\*`, including their file formats, error messages and edge-case behaviour. The
-original copyright notice is retained in [COPYRIGHT.md](COPYRIGHT.md) and [LICENSE.md](LICENSE.md).
+Forked from `laminas/laminas-config` 3.12.x, which the Laminas TSC has archived. What came across is
+`Config`, `Factory`, `Reader\*`, and the format serializers in `Writer\*`: their file formats,
+escaping rules, error messages and edge-case behaviour. The original copyright notice is retained in
+[COPYRIGHT.md](COPYRIGHT.md) and [LICENSE.md](LICENSE.md).
+
+### Replaced: the file writing itself
+
+The writers do not fork laminas-config's file handling. Upstream `Writer\AbstractWriter::toFile()`
+calls `file_put_contents()` under `LOCK_EX` with a `set_error_handler()` wrapper. This package
+delegates to `webware/webware-filewriter` instead, which is this project's own package and contains
+no Laminas code: it writes an exclusive temporary file beside the destination, carries the mode,
+owner and group over, and renames it into place, so a reader never sees a partial document. See
+[Atomic writes](docs/1.0/writer.md) for why.
+
+Two consequences worth stating plainly, because neither matches laminas-config:
+
+- `WriterInterface::toFile()` and `AbstractWriter::toFile()` throw `Webware\FileWriter\Exception`
+  types, not `Webware\ConfigManager\Exception` ones, for a file that cannot be written. They are
+  distinct classes, so a `catch` written against the Laminas hierarchy does not catch the write
+  failure here.
+- There is no `$exclusiveLock` parameter. An advisory lock protects nothing when readers take none,
+  and the atomic rename is what makes a partial write unobservable.
 
 ### Replicated: `laminas/laminas-config-aggregator`
 
