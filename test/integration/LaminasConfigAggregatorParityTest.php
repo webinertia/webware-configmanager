@@ -76,6 +76,22 @@ final class LaminasConfigAggregatorParityTest extends TestCase
         static::assertSame([], new ConfigAggregator([])->getMergedConfig());
     }
 
+    #[Test]
+    public function arrayCallablesAreNotTreatedAsDuplicateProviders(): void
+    {
+        // The aggregator's duplicate check runs on class-strings and objects only, so an
+        // array callable never reaches it. Two distinct providers passed that way have to
+        // merge here as they do there, rather than one being rejected as a duplicate.
+        $first  = new ArrayConfigProvider(['one' => 1]);
+        $second = new ArrayConfigProvider(['two' => 2]);
+        $list   = [[$first, '__invoke'], [$second, '__invoke']];
+
+        static::assertSame(
+            new LaminasConfigAggregator($list)->getMergedConfig(),
+            new ConfigAggregator($list)->getMergedConfig(),
+        );
+    }
+
     /**
      * @param list<class-string|callable> $ours
      * @param list<class-string|callable> $upstream
@@ -109,5 +125,30 @@ final class LaminasConfigAggregatorParityTest extends TestCase
         // stale glob behind the php-file case is exactly how that would happen.
         static::assertNotEmpty($expected);
         static::assertSame($expected, new ConfigAggregator($ours)->getMergedConfig());
+    }
+
+    #[Test]
+    public function theSameArrayCallableTwiceMergesTwiceUpstreamAndHere(): void
+    {
+        $counting = new class {
+            public int $calls = 0;
+
+            /** @return array<array-key, mixed> */
+            public function __invoke(): array
+            {
+                return ['calls' => ++$this->calls];
+            }
+        };
+
+        $twice = [
+            [$counting, '__invoke'],
+            [$counting, '__invoke'],
+        ];
+
+        static::assertSame(2, new LaminasConfigAggregator($twice)->getMergedConfig()['calls']);
+
+        $counting->calls = 0;
+
+        static::assertSame(2, new ConfigAggregator($twice)->getMergedConfig()['calls']);
     }
 }

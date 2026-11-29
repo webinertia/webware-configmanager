@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Webware\ConfigManager\Provider;
 
-use Closure;
-
 use function get_debug_type;
 use function is_object;
 use function is_string;
@@ -24,10 +22,12 @@ final class ProviderReference
 {
     /**
      * @param null|string $class The class the reference denotes, or null when it denotes none.
+     * @param null|string $identity What distinguishes duplicates, or null when the aggregator
+     *     does not treat this reference as deduplicable at all.
      */
     private function __construct(
         public readonly mixed $value,
-        public readonly string $identity,
+        public readonly ?string $identity,
         public readonly string $label,
         public readonly ?string $class,
     ) {}
@@ -36,7 +36,7 @@ final class ProviderReference
     {
         $class = self::classOf($value);
 
-        return new self($value, self::identityOf($value, $class), self::labelOf($value), $class);
+        return new self($value, self::identityOf($value), self::labelOf($value), $class);
     }
 
     /**
@@ -61,22 +61,26 @@ final class ProviderReference
      *
      * A class-string is its own identity. An instance is identified by object handle,
      * so two instances of one class are not mistaken for a duplicate.
+     *
+     * Anything else has no identity, and the duplicate check has to skip it rather than
+     * invent one: a callable that is not an object, an array callable above all, is
+     * skipped by `Laminas\ConfigAggregator\ConfigAggregator::validateNoDuplicateProviders()`
+     * too. Giving every array the same identity instead rejects two distinct providers as
+     * duplicates, which is a divergence from the class this package replaces.
+     *
+     * @return null|string Null when the reference is not subject to the duplicate check.
      */
-    private static function identityOf(mixed $value, ?string $class): string
+    private static function identityOf(mixed $value): ?string
     {
-        if (null === $class) {
-            $type = get_debug_type($value);
-
-            return "other:{$type}";
+        if (is_string($value)) {
+            return "class:{$value}";
         }
 
         if (! is_object($value)) {
-            return "class:{$class}";
+            return null;
         }
 
-        $id = spl_object_id($value);
-
-        return "object:{$class}:{$id}";
+        return 'object:' . $value::class . ':' . spl_object_id($value);
     }
 
     /**

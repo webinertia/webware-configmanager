@@ -228,6 +228,48 @@ final class ConfigProviderResolverTest extends TestCase
     }
 
     #[Test]
+    public function theSameArrayCallableTwiceIsMergedTwice(): void
+    {
+        // Parity oddity, copied deliberately: upstream does not deduplicate these either,
+        // so both entries run rather than an error being raised.
+        $counting = new class {
+            public int $calls = 0;
+
+            /** @return array<array-key, mixed> */
+            public function __invoke(): array
+            {
+                return ['calls' => ++$this->calls];
+            }
+        };
+
+        static::assertSame(
+            ['calls' => 2],
+            new ConfigProviderResolver()->aggregate([
+                [$counting, '__invoke'],
+                [$counting, '__invoke'],
+            ]),
+        );
+    }
+
+    #[Test]
+    public function twoDistinctArrayCallablesAreBothMerged(): void
+    {
+        // An array callable is neither a class-string nor an object, so the aggregator
+        // skips it in validateNoDuplicateProviders(). Giving every array one identity
+        // instead rejected the second of these as a duplicate of the first.
+        $first  = new ArrayConfigProvider(['one' => 1]);
+        $second = new ArrayConfigProvider(['two' => 2]);
+
+        static::assertSame(
+            ['one' => 1, 'two' => 2],
+            new ConfigProviderResolver()->aggregate([
+                [$first, '__invoke'],
+                [$second, '__invoke'],
+            ]),
+        );
+    }
+
+    #[Test]
     public function twoInstancesOfOneClassAreNotMistakenForDuplicates(): void
     {
         $first  = new ArrayConfigProvider(['a' => 1]);
