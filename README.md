@@ -109,7 +109,40 @@ final class ConfigProvider
 keeps the position it was given, a target that is not installed is ignored, and a cycle is reported
 as an exception naming its participants.
 
-## Origin
+## Attribution
 
-Forked from `laminas/laminas-config` 3.12.x, which remains BSD-3-Clause licensed. See [LICENSE.md](LICENSE.md)
-and [COPYRIGHT.md](COPYRIGHT.md).
+This package exists because of the Laminas team's work, and both packages it derives from are
+credited below. Their code is BSD-3-Clause licensed and remains so here.
+
+### Forked: `laminas/laminas-config`
+
+The configuration object and everything that reads or writes it were forked from
+`laminas/laminas-config` 3.12.x, which the Laminas TSC has archived. That covers `Config`, `Factory`,
+`Reader\*` and `Writer\*`, including their file formats, error messages and edge-case behaviour. The
+original copyright notice is retained in [COPYRIGHT.md](COPYRIGHT.md) and [LICENSE.md](LICENSE.md).
+
+### Replicated: `laminas/laminas-config-aggregator`
+
+`laminas-config-aggregator` is **not** a dependency of this package. The aggregation behaviour is
+reimplemented here so that one package can supply both the aggregator and the configuration object,
+and so that providers can declare their own merge order. The following files reproduce logic from
+that package, and the shape of the behaviour, the argument order, the merge rules and the failure
+modes are all theirs:
+
+| This package | Reimplemented from |
+|---|---|
+| `src/ConfigAggregator.php` | `Laminas\ConfigAggregator\ConfigAggregator` |
+| `src/Provider/ConfigProviderResolver.php` | `ConfigAggregator::loadConfigFromProviders()`, `resolveProvider()`, `validateNoDuplicateProviders()` |
+| `src/Provider/ArrayProvider.php` | `Laminas\ConfigAggregator\ArrayProvider` |
+| `src/Provider/PhpFileProvider.php` | `Laminas\ConfigAggregator\PhpFileProvider` |
+| `src/Cache/ConfigCache.php` | `ConfigAggregator::cacheConfig()`, `loadConfigFromCache()`, `writeCache()` |
+| `src/Merge/ConfigMerger.php` | `Laminas\Stdlib\ArrayUtils::merge()` and `ConfigAggregator::mergeArray()` |
+| `src/Merge/MergeDirective.php` | `Laminas\Stdlib\ArrayUtils\MergeRemoveKey` / `MergeReplaceKey` |
+
+`laminas/laminas-config-aggregator` is installed as a development dependency, so the test suite can
+assert behavioural parity against it directly rather than against a checked-in expectation. Anything
+this package adds is additive: the ordering attributes, and `ConfigAggregator` extending `Config` so
+the merged result is the configuration rather than an array that has to be wrapped.
+
+Both upstreams are BSD-3-Clause, copyright the Laminas Project a Series of LF Projects, LLC. See
+[LICENSE.md](LICENSE.md) and [COPYRIGHT.md](COPYRIGHT.md).

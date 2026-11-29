@@ -69,18 +69,21 @@ final class ProviderReferenceTest extends TestCase
     }
 
     #[Test]
-    public function aNonStringNonObjectValueIsLabelledWithItsType(): void
+    public function aValueThatIsNotAStringOrObjectHasNoIdentity(): void
     {
+        // No identity is what the aggregator's duplicate check means by skipping a value:
+        // it only compares class-strings and objects, so anything else can never be a
+        // duplicate. Inventing an identity here rejected distinct array callables.
         $arrayReference = ProviderReference::of([]);
-        static::assertSame('other:array', $arrayReference->identity);
+        static::assertNull($arrayReference->identity);
         static::assertSame('array', $arrayReference->label);
 
         $intReference = ProviderReference::of(7);
-        static::assertSame('other:int', $intReference->identity);
+        static::assertNull($intReference->identity);
         static::assertSame('int', $intReference->label);
 
         $nullReference = ProviderReference::of(null);
-        static::assertSame('other:null', $nullReference->identity);
+        static::assertNull($nullReference->identity);
         static::assertSame('null', $nullReference->label);
     }
 

@@ -132,16 +132,24 @@ final class ConfigProviderResolver
             $reference = ProviderReference::of($supplied);
 
             // Duplicates are rejected rather than deduplicated: the same provider merged
-            // twice is a configuration bug the caller wants to hear about.
-            if (array_key_exists($reference->identity, $seen)) {
+            // twice is a configuration bug the caller wants to hear about. A reference
+            // with no identity is not checked, matching the aggregator, which skips
+            // anything that is not a class-string or an object.
+            if (
+                null !== $reference->identity
+                && array_key_exists($reference->identity, $seen)
+            ) {
                 throw new Exception\InvalidArgumentException(sprintf(
                     'Config provider "%s" was supplied more than once',
                     $reference->label,
                 ));
             }
 
-            $seen[$reference->identity] = true;
-            $resolved[]                 = $this->resolveOne($reference);
+            if (null !== $reference->identity) {
+                $seen[$reference->identity] = true;
+            }
+
+            $resolved[] = $this->resolveOne($reference);
         }
 
         return $resolved;
