@@ -170,21 +170,41 @@ final class ConfigTest extends TestCase
             'empty-array' => [],
         ]);
 
-        static::assertFalse($config->__isset(name: 'nothing'));
-        static::assertFalse($config->offsetExists(offset: 'nothing'));
+        static::assertFalse($config->__isset(
+            name: 'nothing',
+        ));
+        static::assertFalse($config->offsetExists(
+            offset: 'nothing',
+        ));
         static::assertNull($config->get(
             name   : 'nothing',
             default: 'default-not-used',
         ));
 
-        static::assertTrue($config->__isset(name: 'empty'));
-        static::assertTrue($config->offsetExists(offset: 'empty'));
-        static::assertTrue($config->__isset(name: 'zero'));
-        static::assertTrue($config->offsetExists(offset: 'zero'));
-        static::assertTrue($config->__isset(name: 'false'));
-        static::assertTrue($config->offsetExists(offset: 'false'));
-        static::assertTrue($config->__isset(name: 'empty-array'));
-        static::assertTrue($config->offsetExists(offset: 'empty-array'));
+        static::assertTrue($config->__isset(
+            name: 'empty',
+        ));
+        static::assertTrue($config->offsetExists(
+            offset: 'empty',
+        ));
+        static::assertTrue($config->__isset(
+            name: 'zero',
+        ));
+        static::assertTrue($config->offsetExists(
+            offset: 'zero',
+        ));
+        static::assertTrue($config->__isset(
+            name: 'false',
+        ));
+        static::assertTrue($config->offsetExists(
+            offset: 'false',
+        ));
+        static::assertTrue($config->__isset(
+            name: 'empty-array',
+        ));
+        static::assertTrue($config->offsetExists(
+            offset: 'empty-array',
+        ));
     }
 
     #[Test]
