@@ -19,17 +19,22 @@ use Webware\ConfigManager\Container\StandaloneWriterPluginManager;
 use Webware\ConfigManager\Container\WriterPluginManager;
 use Webware\ConfigManager\Factory;
 
+use function chdir;
 use function chmod;
 use function file_exists;
 use function file_get_contents;
 use function file_put_contents;
 use function get_include_path;
+use function getcwd;
 use function is_writable;
 use function mkdir;
 use function rmdir;
+use function serialize;
 use function set_include_path;
+use function sprintf;
 use function sys_get_temp_dir;
 use function tempnam;
+use function uniqid;
 use function unlink;
 
 #[CoversClass(Factory::class)]
@@ -242,7 +247,12 @@ final class FactoryTest extends TestCase
     #[Test]
     public function factoryToFileWrongConfig()
     {
+        // The message names the calling method, so both concatenated operands are
+        // asserted rather than only the exception type.
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs(
+            'Webware\ConfigManager\Factory::toFile $config should be an array or instance of Webware\ConfigManager\Config',
+        );
         Factory::toFile(
             filename: 'test.ini',
             config  : 'Im wrong',
@@ -273,6 +283,22 @@ final class FactoryTest extends TestCase
     }
 
     #[Test]
+    public function fromFileMatchesTheExtensionCaseInsensitively()
+    {
+        $file = sys_get_temp_dir() . '/webware-configmanager-upper-' . uniqid() . '.PHP';
+        file_put_contents(
+            filename: $file,
+            data    : '<?php return ["upper" => true];',
+        );
+
+        try {
+            static::assertSame(['upper' => true], Factory::fromFile($file));
+        } finally {
+            unlink($file);
+        }
+    }
+
+    #[Test]
     public function fromFileNotFoundInIncludePathThrows()
     {
         $this->expectException(RuntimeException::class);
@@ -285,6 +311,67 @@ final class FactoryTest extends TestCase
             returnConfigObject: false,
             useIncludePath    : true,
         );
+    }
+
+    #[Test]
+    public function fromFileReadsAnExistingFileWhenTheIncludePathFlagIsSet()
+    {
+        // The flag widens where a *missing* name is looked up. It must not turn an
+        // existing file into a rejected one.
+        $config = Factory::fromFile(
+            filename          : __DIR__ . '/TestAssets/Ini/include-base.ini',
+            returnConfigObject: false,
+            useIncludePath    : true,
+        );
+
+        static::assertSame('bar', $config['base']['foo']);
+    }
+
+    #[Test]
+    public function fromFileReadsAnExistingRelativeFileWithoutConsultingTheIncludePath()
+    {
+        // setUp() points the include_path at the test assets, so the only way this
+        // relative name resolves is the working-directory check.
+        $directory = sys_get_temp_dir() . '/webware-configmanager-cwd-' . uniqid();
+        $file      = "{$directory}/relative.php";
+        mkdir($directory);
+        file_put_contents(
+            filename: $file,
+            data    : '<?php return ["relative" => true];',
+        );
+
+        $cwd = getcwd();
+
+        try {
+            chdir($directory);
+            static::assertSame(['relative' => true], Factory::fromFile('relative.php'));
+        } finally {
+            chdir($cwd);
+            unlink($file);
+            rmdir($directory);
+        }
+    }
+
+    #[Test]
+    public function fromFileReportsThatOnlyTheWorkingDirectoryWasSearchedByDefault()
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIs(
+            sprintf('Filename "%s" cannot be found relative to the working directory', 'foo.bar'),
+        );
+
+        Factory::fromFile('foo.bar');
+    }
+
+    #[Test]
+    public function fromFilesReportsThatOnlyTheWorkingDirectoryWasSearchedByDefault()
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIs(
+            sprintf('Filename "%s" cannot be found relative to the working directory', 'foo.bar'),
+        );
+
+        Factory::fromFiles(['foo.bar']);
     }
 
     #[Test]
@@ -513,6 +600,40 @@ final class FactoryTest extends TestCase
     {
         $this->expectException(RuntimeException::class);
         Factory::fromFile('foo.bar');
+    }
+
+    #[Test]
+    public function registeringAReaderLowercasesTheExtension()
+    {
+        // A name no other test registers, so the lookup below can only succeed through
+        // the lowercased key this test writes.
+        $file = sys_get_temp_dir() . '/webware-configmanager-upper-' . uniqid() . '.dupupper';
+        file_put_contents(
+            filename: $file,
+            data    : serialize(['one' => 1]),
+        );
+        Factory::registerReader('DUPUPPER', new Reader\TestAssets\DummyReader());
+
+        try {
+            static::assertSame(1, Factory::fromFile($file, returnConfigObject: true)['one']);
+        } finally {
+            unlink($file);
+        }
+    }
+
+    #[Test]
+    public function registeringAWriterLowercasesTheExtension()
+    {
+        $file = sys_get_temp_dir() . '/webware-configmanager-upper-' . uniqid() . '.dupupper';
+        Factory::registerWriter('DUPUPPER', new Writer\TestAssets\DummyWriter());
+
+        try {
+            static::assertTrue(Factory::toFile($file, ['one' => 1]));
+        } finally {
+            if (file_exists($file)) {
+                unlink($file);
+            }
+        }
     }
 
     public function resetPluginManagers()

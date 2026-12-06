@@ -15,6 +15,25 @@ use Webware\ConfigManager\Writer\Ini as IniWriter;
 final class IniTest extends AbstractWriterTestCase
 {
     #[Test]
+    public function everyEntryOfASectionIsRendered()
+    {
+        // The accumulator has to append, so a second entry must not replace the first.
+        static::assertSame(
+            "[section]\none = 1\ntwo = 2\n\n",
+            new IniWriter()->toString(['section' => ['one' => 1, 'two' => 2]]),
+        );
+    }
+
+    #[Test]
+    public function everyNestedBranchOfASectionIsRendered()
+    {
+        static::assertSame(
+            "[section]\nfirst.a = 1\nsecond.b = 2\n\n",
+            new IniWriter()->toString(['section' => ['first' => ['a' => 1], 'second' => ['b' => 2]]]),
+        );
+    }
+
+    #[Test]
     public function noSection()
     {
         $config = new Config(['test' => 'foo', 'test2' => ['test3' => 'bar']]);
@@ -51,6 +70,21 @@ final class IniTest extends AbstractWriterTestCase
         $result = $writer->toString(['group' => ['key' => 'value']]);
 
         static::assertSame("group.key = \"value\"\n", $result);
+    }
+
+    #[Test]
+    public function rootScalarsAreRenderedBeforeTheSections()
+    {
+        // The first section arrives between two root scalars, so it has to be moved to
+        // the end rather than left where it was found.
+        static::assertSame(
+            "first = \"one\"\nlast = \"three\"\n[section]\nkey = \"value\"\n\n",
+            new IniWriter()->toString([
+                'first'   => 'one',
+                'section' => ['key' => 'value'],
+                'last'    => 'three',
+            ]),
+        );
     }
 
     #[Test]

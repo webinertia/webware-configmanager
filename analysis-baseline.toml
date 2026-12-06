@@ -38,7 +38,7 @@ count = 1
 
 [[issues]]
 file = "src/Factory.php"
-code = "impossible-condition"
+code = "docblock-type-contradiction"
 message = "This condition (type `false`) will always evaluate to false."
 count = 1
 
@@ -68,19 +68,19 @@ count = 1
 
 [[issues]]
 file = "src/Factory.php"
-code = "redundant-logical-operation"
+code = "redundant-condition-given-docblock-type"
 message = "Redundant `&&` operation: left operand is evaluated and right operand is always falsy."
 count = 2
 
 [[issues]]
 file = "src/Factory.php"
-code = "redundant-logical-operation"
+code = "redundant-condition-given-docblock-type"
 message = "Redundant `||` operation: left operand is always falsy and right operand is always falsy."
 count = 1
 
 [[issues]]
 file = "src/Factory.php"
-code = "redundant-type-comparison"
+code = "redundant-condition-given-docblock-type"
 message = "Redundant type assertion: `$config` is already `array<array-key, mixed>`."
 count = 1
 

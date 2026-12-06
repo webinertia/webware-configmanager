@@ -75,6 +75,40 @@ final class ConstantTest extends TestCase
     }
 
     #[Test]
+    public function aTokenReplacementWinsOverAConstantOfTheSameName()
+    {
+        $name = 'LAMINAS_CONFIG_PROCESSOR_CONSTANT_TOKEN_TEST';
+
+        if (! defined($name)) {
+            define(
+                constant_name: $name,
+                value        : 'from-constant',
+            );
+        }
+
+        $processor = new ConstantProcessor();
+        $processor->setToken(
+            token: $name,
+            value: 'from-token',
+        );
+
+        static::assertSame('from-token', $processor->processValue($name));
+    }
+
+    #[Test]
+    public function aTokenReplacementWinsOverADoubleColonStringThatIsNotClassNotation()
+    {
+        $subject   = 'Missing\Klass::value';
+        $processor = new ConstantProcessor();
+        $processor->setToken(
+            token: $subject,
+            value: 'from-token',
+        );
+
+        static::assertSame('from-token', $processor->processValue($subject));
+    }
+
+    #[Test]
     public function canEnableKeyProcessingViaConstructorArgument()
     {
         $processor = new ConstantProcessor(true, '', '', true);
@@ -127,6 +161,44 @@ final class ConstantTest extends TestCase
             property: 'processKeys',
             instance: $processor,
         );
+    }
+
+    #[Test]
+    public function loadConstantsIsCallableAfterConstruction()
+    {
+        if (! defined('LAMINAS_CONFIG_PROCESSOR_CONSTANT_RELOAD_TEST')) {
+            define(
+                constant_name: 'LAMINAS_CONFIG_PROCESSOR_CONSTANT_RELOAD_TEST',
+                value        : 'reloaded',
+            );
+        }
+
+        $processor = new ConstantProcessor();
+        $processor->loadConstants();
+
+        static::assertSame('reloaded', $processor->processValue('LAMINAS_CONFIG_PROCESSOR_CONSTANT_RELOAD_TEST'));
+    }
+
+    #[Test]
+    public function loadConstantsWithUserOnlyLeavesCoreConstantsUnresolved()
+    {
+        $processor = new ConstantProcessor(
+            userOnly: true,
+        );
+        $processor->loadConstants();
+
+        // Falling through to the full constant table would resolve PHP_EOL as well.
+        static::assertSame('PHP_EOL', $processor->processValue('PHP_EOL'));
+    }
+
+    #[Test]
+    public function setUserOnlyIsCallableAndFlipsTheFlag()
+    {
+        $processor = new ConstantProcessor(
+            userOnly: true,
+        );
+
+        static::assertFalse($processor->setUserOnly(false)->getUserOnly());
     }
 
     /**

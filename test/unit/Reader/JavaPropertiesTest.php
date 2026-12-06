@@ -52,6 +52,53 @@ final class JavaPropertiesTest extends AbstractReaderTestCase
     }
 
     #[Test]
+    public function anIncludeIsMergedIntoTheKeysOfTheIncludingFile()
+    {
+        // The include is neither the first key nor the only key, so it must be merged
+        // in place and dropped from the result.
+        static::assertSame(
+            [
+                'alpha'       => 'one',
+                'single.line' => 'test',
+                'multiple'    => 'line test',
+            ],
+            $this->reader->fromFile($this->getTestAssetPath('include-after-key')),
+        );
+    }
+
+    #[Test]
+    public function anIncludeKeyIsRecognisedWhenKeysAreNotTrimmed()
+    {
+        $reader = new JavaProperties(JavaProperties::DELIMITER_DEFAULT, Whitespace::Keep);
+
+        // The padded key only becomes the directive once the key is trimmed.
+        static::assertSame(
+            [
+                'single.line' => 'test',
+                'multiple'    => 'line test',
+            ],
+            $reader->fromFile($this->getTestAssetPath('include-padded')),
+        );
+    }
+
+    #[Test]
+    public function aSecondIncludeStillResolvesAgainstTheIncludingDirectory()
+    {
+        $reader = new JavaProperties(JavaProperties::DELIMITER_DEFAULT, Whitespace::Keep);
+
+        // Reading the first include moves the reader into sub/, so the second include
+        // has to be resolved by a reader that never left this directory.
+        static::assertSame(
+            [
+                'nested'      => 'yes',
+                'single.line' => 'test',
+                'multiple'    => 'line test',
+            ],
+            $reader->fromFile($this->getTestAssetPath('include-twice')),
+        );
+    }
+
+    #[Test]
     public function fromFile()
     {
         $arrayJavaProperties = $this->reader->fromFile($this->getTestAssetPath('include-target'));
@@ -128,6 +175,17 @@ final class JavaPropertiesTest extends AbstractReaderTestCase
         $this->expectException(Exception\RuntimeException::class);
         $this->expectExceptionMessageIs($expectedErrorMessage);
         $this->reader->fromString($javaProperties);
+    }
+
+    #[Test]
+    public function onlyTheContinuationMarkerIsRemovedFromAContinuedValue()
+    {
+        // The value ends with two backslashes: one escapes the other, so exactly one is
+        // the continuation marker and the surviving one reaches stripslashes().
+        static::assertSame(
+            ['double' => 'valnext'],
+            $this->reader->fromString("double:val\\\\\nnext"),
+        );
     }
 
     #[Test]

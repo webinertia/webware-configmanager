@@ -48,6 +48,28 @@ final class XmlTest extends AbstractWriterTestCase
     }
 
     #[Test]
+    public function anEntryFollowingANestedBranchIsStillRendered()
+    {
+        $expected = <<<ECS
+            <?xml version="1.0" encoding="UTF-8"?>
+            <webware-configmanager>
+                <section>
+                    <nested>
+                        <one>1</one>
+                    </nested>
+                    <scalar>two</scalar>
+                </section>
+            </webware-configmanager>
+
+            ECS;
+
+        static::assertEquals(
+            $expected,
+            $this->writer->toString(['section' => ['nested' => ['one' => 1], 'scalar' => 'two']]),
+        );
+    }
+
+    #[Test]
     public function sectionsToString()
     {
         $config             = new Config([], true);

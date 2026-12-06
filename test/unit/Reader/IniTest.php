@@ -10,6 +10,9 @@ use PHPUnit\Framework\Attributes\Test;
 use Webware\ConfigManager\Exception;
 use Webware\ConfigManager\Reader\Ini;
 
+use const INI_SCANNER_NORMAL;
+use const INI_SCANNER_TYPED;
+
 #[CoversClass(Ini::class)]
 final class IniTest extends AbstractReaderTestCase
 {
@@ -46,12 +49,53 @@ final class IniTest extends AbstractReaderTestCase
     }
 
     #[Test]
+    public function aNestedKeyDoesNotWrapTheConfigBuiltSoFar()
+    {
+        // Only a leading '0' segment wraps; every other first segment nests in place.
+        static::assertSame(
+            ['z' => '2', 'y' => ['a' => '1']],
+            new Ini()->fromString("z = 2\ny.a = 1"),
+        );
+    }
+
+    #[Test]
     public function anIncludeInAStringConfigIsRejectedBecauseThereIsNoDirectoryToResolveIt()
     {
         $this->expectException(Exception\RuntimeException::class);
         $this->expectExceptionMessageIs('Cannot process @include statement for a string config');
 
         new Ini()->fromString('@include = other.ini');
+    }
+
+    #[Test]
+    public function anIncludeIsMergedIntoTheKeysOfTheIncludingFile()
+    {
+        static::assertSame(
+            ['local' => 'local-value', 'foo' => 'foo'],
+            new Ini()->fromFile($this->getTestAssetPath('include-merge-base')),
+        );
+    }
+
+    #[Test]
+    public function aSubKeyCreatesItsMissingParentSegment()
+    {
+        // "a" does not exist yet, so the parent has to be created before the recursion
+        // writes into it.
+        static::assertSame(
+            ['b' => '2', 'a' => ['b' => '3']],
+            new Ini()->fromFile($this->getTestAssetPath('nested-missing-parent')),
+        );
+    }
+
+    #[Test]
+    public function aSubKeyIsBuiltWhenASiblingKeySharesTheSecondSegment()
+    {
+        // "b" exists as a scalar, so reading the wrong segment as the existing value
+        // would reject the sub-key that legitimately nests under "a".
+        static::assertSame(
+            ['a' => ['x' => '1', 'b' => '3'], 'b' => '2'],
+            new Ini()->fromFile($this->getTestAssetPath('nested-sibling')),
+        );
     }
 
     #[Test]
@@ -310,6 +354,18 @@ final class IniTest extends AbstractReaderTestCase
         static::assertTrue($arrayIni['production']['is_married']);
         static::assertFalse($arrayIni['production']['is_employed']);
         static::assertNull($arrayIni['production']['employer']);
+    }
+
+    #[Test]
+    public function getScannerModeReflectsTheTypedFlag()
+    {
+        $reader = new Ini();
+
+        static::assertSame(INI_SCANNER_NORMAL, $reader->getScannerMode());
+
+        $reader->setTypedMode(true);
+
+        static::assertSame(INI_SCANNER_TYPED, $reader->getScannerMode());
     }
 
     #[Test]
