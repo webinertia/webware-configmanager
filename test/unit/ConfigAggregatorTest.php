@@ -302,8 +302,12 @@ final class ConfigAggregatorTest extends TestCase
             default: 'fallback',
         ));
         static::assertSame(2, $aggregator['second']);
-        static::assertTrue($aggregator->offsetExists(offset: 'first'));
-        static::assertFalse($aggregator->offsetExists(offset: 'absent'));
+        static::assertTrue($aggregator->offsetExists(
+            offset: 'first',
+        ));
+        static::assertFalse($aggregator->offsetExists(
+            offset: 'absent',
+        ));
         static::assertCount(2, $aggregator);
         static::assertSame(
             ['first' => 'value', 'second' => 2],
