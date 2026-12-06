@@ -7,6 +7,8 @@ namespace WebwareTest\ConfigManager\Processor;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Webware\ConfigManager\Config;
+use Webware\ConfigManager\Exception;
 use Webware\ConfigManager\Processor\Queue;
 use Webware\ConfigManager\Processor\QueueContents;
 use WebwareTest\ConfigManager\Processor\TestAssets\IdentityProcessor;
@@ -55,6 +57,30 @@ class QueueTest extends TestCase
     }
 
     #[Test]
+    public function extractKeepsScanningPastADuplicateItWalksBy(): void
+    {
+        $processor = new IdentityProcessor();
+        $queue     = new Queue();
+        $queue->insert(
+            data    : $processor,
+            priority: 3,
+        );
+        $queue->insert(
+            data    : $processor,
+            priority: 1,
+        );
+        $queue->insert(
+            data    : $processor,
+            priority: 5,
+        );
+
+        static::assertSame($processor, $queue->extract());
+
+        // The two lower priority duplicates survive.
+        static::assertSame([3, 1], $queue->toArray(QueueContents::Priorities));
+    }
+
+    #[Test]
     public function extractRemovesTheHighestPriorityProcessor(): void
     {
         $high  = new IdentityProcessor();
@@ -74,6 +100,35 @@ class QueueTest extends TestCase
         static::assertFalse($queue->contains($high));
         static::assertSame($low, $queue->extract());
         static::assertCount(0, $queue);
+    }
+
+    #[Test]
+    public function extractTripsTheHighestPriorityDuplicate(): void
+    {
+        // The scan must keep the highest priority occurrence of the extracted processor,
+        // so the lowest priority one is what remains.
+        $processor = new IdentityProcessor();
+        $queue     = new Queue();
+        $queue->insert(
+            data    : $processor,
+            priority: 1,
+        );
+        $queue->insert(
+            data    : $processor,
+            priority: 3,
+        );
+
+        static::assertSame($processor, $queue->extract());
+        static::assertSame([1], $queue->toArray(QueueContents::Priorities));
+    }
+
+    #[Test]
+    public function insertDefaultsThePriorityToOne(): void
+    {
+        $queue = new Queue();
+        $queue->insert(new IdentityProcessor());
+
+        static::assertSame([1], $queue->toArray(QueueContents::Priorities));
     }
 
     #[Test]
@@ -112,6 +167,15 @@ class QueueTest extends TestCase
     }
 
     #[Test]
+    public function processRejectsAReadOnlyConfig(): void
+    {
+        $this->expectException(Exception\InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('Cannot process config because it is read-only');
+
+        new Queue()->process(new Config([]));
+    }
+
+    #[Test]
     public function removeLeavesTheRemainingProcessorsOrderable(): void
     {
         $first  = new IdentityProcessor();
@@ -135,6 +199,18 @@ class QueueTest extends TestCase
 
         static::assertSame([$third, $first], iterator_to_array($queue, preserve_keys: false));
         static::assertCount(2, $queue);
+    }
+
+    #[Test]
+    public function removeRemovesOnlyTheFirstIdenticalProcessor(): void
+    {
+        $processor = new IdentityProcessor();
+        $queue     = new Queue();
+        $queue->insert($processor);
+        $queue->insert($processor);
+
+        static::assertTrue($queue->remove($processor));
+        static::assertCount(1, $queue);
     }
 
     #[Test]

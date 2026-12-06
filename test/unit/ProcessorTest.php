@@ -274,6 +274,15 @@ final class ProcessorTest extends TestCase
     }
 
     #[Test]
+    public function setFilterReplacesTheFilter()
+    {
+        $processor = new FilterProcessor(new StringToLower());
+
+        static::assertSame($processor, $processor->setFilter(new StringToUpper()));
+        static::assertSame('ABC', $processor->processValue('abc'));
+    }
+
+    #[Test]
     public function singleValueToken()
     {
         $processor = new TokenProcessor();

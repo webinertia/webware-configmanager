@@ -8,6 +8,7 @@ use ArrayIterator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Webware\ConfigManager\Config;
 use Webware\ConfigManager\Exception;
 use Webware\ConfigManager\Processor\Token as TokenProcessor;
 use WebwareTest\ConfigManager\DeprecatedAssertionTrait;
@@ -22,6 +23,53 @@ use function iterator_to_array;
 final class TokenTest extends TestCase
 {
     use DeprecatedAssertionTrait;
+
+    #[Test]
+    public function aConfigTokenRegistryIsFlattenedToArrays()
+    {
+        $processor = new TokenProcessor(new Config(['nested' => ['inner' => 'value']]));
+
+        // Iterating the Config as a plain Traversable would keep the nested Config object.
+        static::assertSame(['nested' => ['inner' => 'value']], $processor->tokens);
+    }
+
+    #[Test]
+    public function anEmptyTokenNameIsLeftOutOfTheReplacementMap()
+    {
+        $processor = new class() extends TokenProcessor {
+            /** @return array<array-key, mixed> */
+            public function map(): array
+            {
+                return $this->buildMap();
+            }
+        };
+        $processor->setTokens(['PLACEHOLDER' => 'substituted', '' => 'blank']);
+
+        static::assertSame(['PLACEHOLDER' => 'substituted'], $processor->map());
+    }
+
+    #[Test]
+    public function aSubclassCanBuildTheReplacementMap()
+    {
+        $processor = new class() extends TokenProcessor {
+            /** @return array<array-key, mixed> */
+            public function map(): array
+            {
+                return $this->buildMap();
+            }
+        };
+        $processor->setTokens(['PLACEHOLDER' => 'substituted']);
+
+        static::assertSame(['PLACEHOLDER' => 'substituted'], $processor->map());
+    }
+
+    #[Test]
+    public function aTraversableTokenRegistryIsConvertedToAnArray()
+    {
+        $processor = new TokenProcessor(new ArrayIterator(['PLACEHOLDER' => 'substituted']));
+
+        static::assertSame(['PLACEHOLDER' => 'substituted'], $processor->tokens);
+    }
 
     #[Test]
     public function canEnableKeyProcessingViaConstructorArgument()

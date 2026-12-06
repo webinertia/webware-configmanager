@@ -228,6 +228,34 @@ final class ConfigProviderResolverTest extends TestCase
     }
 
     #[Test]
+    public function aStreamYieldingTheSameKeyContributesEveryItem(): void
+    {
+        $streaming = static function (): Generator {
+            yield 0 => ['first' => true];
+            yield 0 => ['second' => true];
+        };
+
+        // Both items are separate contributions even though the stream repeats a key.
+        static::assertSame(
+            ['first' => true, 'second' => true],
+            new ConfigProviderResolver()->aggregate([$streaming]),
+        );
+    }
+
+    #[Test]
+    public function providersAfterAStreamingOneAreStillAggregated(): void
+    {
+        $streaming = static function (): Generator {
+            yield ['from' => 'stream'];
+        };
+
+        static::assertSame(
+            ['from' => 'stream', 'after' => true],
+            new ConfigProviderResolver()->aggregate([$streaming, static fn(): array => ['after' => true]]),
+        );
+    }
+
+    #[Test]
     public function theSameArrayCallableTwiceIsMergedTwice(): void
     {
         // Parity oddity, copied deliberately: upstream does not deduplicate these either,

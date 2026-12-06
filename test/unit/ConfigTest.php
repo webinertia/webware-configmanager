@@ -95,6 +95,28 @@ final class ConfigTest extends TestCase
     }
 
     #[Test]
+    public function assigningAnArrayThroughMagicSetKeepsTheNestedConfigModifiable()
+    {
+        $config = new Config([], true);
+
+        $config->nested        = ['value' => 1];
+        $config->nested->value = 2;
+
+        static::assertSame(2, $config->nested->value);
+    }
+
+    #[Test]
+    public function cloningDeepCopiesNestedConfigs()
+    {
+        $parent = new Config(['key' => ['nested' => 'parent']], true);
+        $copy   = clone $parent;
+
+        $copy->key->nested = 'changed';
+
+        static::assertSame('parent', $parent->key->nested);
+    }
+
+    #[Test]
     public function countAfterMerge()
     {
         $data = new Config($this->toCombineB, true);
@@ -522,6 +544,25 @@ final class ConfigTest extends TestCase
     }
 
     #[Test]
+    public function nextConsumesTheSkipFlagOnceSoLaterMovementResumes()
+    {
+        $config = new Config(['first' => 1, 'second' => 2, 'third' => 3], true);
+
+        $config->rewind();
+        unset($config->first);
+
+        // unset() leaves the pointer on the following element and arms the skip flag, so
+        // the next next() is a no-op that only clears the flag.
+        static::assertSame('second', $config->key());
+        $config->next();
+        static::assertSame('second', $config->key());
+
+        // A flag that was never cleared would keep swallowing the movement.
+        $config->next();
+        static::assertSame('third', $config->key());
+    }
+
+    #[Test]
     public function noModifications()
     {
         $this->expectException(Exception\RuntimeException::class);
@@ -545,6 +586,22 @@ final class ConfigTest extends TestCase
         $data = new Config($this->numericData);
         static::assertSame('test', $data->{1});
         static::assertSame(34, $data->{0});
+    }
+
+    #[Test]
+    public function rewindClearsTheSkipFlagAndReturnsToTheFirstElement()
+    {
+        $config = new Config(['first' => 1, 'second' => 2], true);
+
+        $config->rewind();
+        $config->next();
+        $config->rewind();
+
+        static::assertSame('first', $config->key());
+
+        // A skip flag left armed by rewind() would swallow this movement.
+        $config->next();
+        static::assertSame('second', $config->key());
     }
 
     /**

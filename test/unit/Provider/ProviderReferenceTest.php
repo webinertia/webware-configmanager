@@ -22,6 +22,7 @@ final class ProviderReferenceTest extends TestCase
         $reference = ProviderReference::of(ArrayConfigProvider::class);
 
         static::assertSame(ArrayConfigProvider::class, $reference->value);
+        static::assertSame(ArrayConfigProvider::class, $reference->class);
         static::assertSame('class:' . ArrayConfigProvider::class, $reference->identity);
         static::assertSame(ArrayConfigProvider::class, $reference->label);
     }
@@ -60,12 +61,27 @@ final class ProviderReferenceTest extends TestCase
     }
 
     #[Test]
+    public function anInstanceNamesTheClassItIsAnInstanceOf(): void
+    {
+        $reference = ProviderReference::of(new ArrayConfigProvider());
+
+        static::assertSame(ArrayConfigProvider::class, $reference->class);
+    }
+
+    #[Test]
     public function anObjectThatIsNotAClosureIsLabelledWithItsClass(): void
     {
         $reference = ProviderReference::of(new stdClass());
 
         static::assertSame(stdClass::class, $reference->label);
         static::assertStringStartsWith('object:' . stdClass::class . ':', $reference->identity);
+    }
+
+    #[Test]
+    public function aValueThatIsNeitherAStringNorAnObjectNamesNoClass(): void
+    {
+        static::assertNull(ProviderReference::of(42)->class);
+        static::assertNull(ProviderReference::of([ArrayConfigProvider::class, '__invoke'])->class);
     }
 
     #[Test]

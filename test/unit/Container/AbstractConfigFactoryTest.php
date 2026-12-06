@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Type;
+use Psr\Container\ContainerInterface;
 use stdClass;
 use Webware\ConfigManager\Container\AbstractConfigFactory;
 use Webware\ConfigManager\Exception as WebwareException;
@@ -200,6 +201,9 @@ final class AbstractConfigFactoryTest extends TestCase
         $factory = new AbstractConfigFactory();
 
         $this->expectException(InvalidArgumentException::class);
+        // The guard rejects the value itself; without it the pattern validator reports
+        // the same exception type from a different place with a different message.
+        $this->expectExceptionMessageIs('pattern must be string');
         $factory->addPattern(new stdClass());
     }
 
@@ -210,6 +214,30 @@ final class AbstractConfigFactoryTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $factory->addPatterns('invalid');
+    }
+
+    #[Test]
+    public function invokeKeepsServingTheCachedEntryWhenTheContainerConfigChanges()
+    {
+        // The first call fills the per-factory cache, so the second must not read the
+        // container again.
+        $services = $this->createStub(ContainerInterface::class);
+        $services->method('has')->willReturn(true);
+        $services->method('get')->willReturnOnConsecutiveCalls(
+            ['mymodule' => ['first' => true]],
+            ['mymodule' => ['second' => true]],
+        );
+
+        $factory = new AbstractConfigFactory();
+
+        static::assertSame(['first' => true], $factory(
+            container    : $services,
+            requestedName: 'mymodule.config',
+        ));
+        static::assertSame(['first' => true], $factory(
+            container    : $services,
+            requestedName: 'mymodule.config',
+        ));
     }
 
     #[Test]
