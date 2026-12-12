@@ -25,6 +25,7 @@
         "ext-json": "*",
         "php-standard-library/type": "^6.4.2",
         "psr/container": "^2.0",
+        "webware/webware-configmanager-provider-ordering": "^1.0.1",
         "webware/webware-filewriter": "^1.0.0-alpha.2"
     },
     "require-dev": {
