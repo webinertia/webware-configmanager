@@ -27,6 +27,7 @@ final class Translator implements ProcessorInterface
     public function __construct(
         public private(set) LaminasTranslator $translator,
         public private(set) string $textDomain = 'default' {
+            /** @throws Exception\InvalidArgumentException */
             set {
                 if ('' === $value) {
                     throw new Exception\InvalidArgumentException('textDomain must be a non-empty string');
@@ -36,6 +37,7 @@ final class Translator implements ProcessorInterface
             }
         },
         public private(set) ?string $locale = null {
+            /** @throws Exception\InvalidArgumentException */
             set {
                 if ('' === $value) {
                     throw new Exception\InvalidArgumentException('locale must be a non-empty string or null');

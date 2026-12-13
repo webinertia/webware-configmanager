@@ -273,25 +273,7 @@ count = 1
 [[issues]]
 file = "src/Reader/Ini.php"
 code = "mixed-argument"
-message = "Invalid argument type for argument #2 of `Exception::__construct`: expected `int`, but found `mixed`."
-count = 2
-
-[[issues]]
-file = "src/Reader/Ini.php"
-code = "mixed-argument"
-message = "Invalid argument type for argument #2 of `sprintf`: expected `Stringable|null|scalar`, but found `mixed`."
-count = 1
-
-[[issues]]
-file = "src/Reader/Ini.php"
-code = "mixed-argument"
 message = 'Invalid argument type for argument #3 of `Webware\ConfigManager\Reader\Ini::processKey`: expected `array<array-key, mixed>`, but found `mixed`.'
-count = 1
-
-[[issues]]
-file = "src/Reader/Ini.php"
-code = "mixed-argument"
-message = "Invalid argument type for argument #3 of `sprintf`: expected `Stringable|null|scalar`, but found `mixed`."
 count = 1
 
 [[issues]]
